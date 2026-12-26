@@ -34,6 +34,7 @@
 | `app/main.py` | REST API на FastAPI |
 | `tests/test_service.py` | 10 автотестов |
 | `api/openapi.yaml` | спецификация API, получена из кода |
+| `docs/` | документация, проверяется по стайлгайду |
 
 ## Запуск
 
@@ -53,6 +54,12 @@ uvicorn app.main:app --reload
 ```bash
 pytest -v
 ```
+
+## Документация
+
+- [Отправить тестовое событие](docs/send-event.md)
+
+Документы в `docs/` пишутся по [стайлгайду команды](https://lexoz-bedra.github.io/style-guide-project/). При каждом push GitHub Actions берёт правила и скрипты из репозитория стайлгайда и проверяет ими эту папку.
 
 ## Авторы
 

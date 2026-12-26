@@ -1,0 +1,25 @@
+name: docs
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  style-guide:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: lexoz-bedra/style-guide-project
+          path: style-guide
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 style-guide/scripts/check_stopwords.py docs
+      - run: python3 style-guide/scripts/check_typography.py docs
+      - run: python3 style-guide/scripts/check_style.py docs
+      - uses: DavidAnson/markdownlint-cli2-action@v16
+        with:
+          config: style-guide/.markdownlint.yaml
+          globs: docs/**/*.md
