@@ -1,0 +1,337 @@
+openapi: 3.1.0
+info:
+  title: Сервис уведомлений для сети магазинов
+  version: 1.0.0
+paths:
+  /api/v1/events:
+    post:
+      summary: Ingest Event
+      description: Принимает событие (202 Accepted), отсекает рекламу (422) и дубликаты
+        (200).
+      operationId: ingest_event_api_v1_events_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventRequest'
+        required: true
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventAcceptedResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/notifications:
+    get:
+      summary: List Notifications
+      description: Возвращает историю уведомлений клиента за период с маскированными
+        ПДн.
+      operationId: list_notifications_api_v1_notifications_get
+      parameters:
+      - name: client_id
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+          description: UUID клиента розничной сети.
+          title: Client Id
+        description: UUID клиента розничной сети.
+      - name: from
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          description: Начало периода.
+          title: From
+        description: Начало периода.
+      - name: to
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          description: Конец периода.
+          title: To
+        description: Конец периода.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response List Notifications Api V1 Notifications Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/clients/{client_id}/preferences:
+    put:
+      summary: Update Client Preferences
+      description: Обновляет настройки уведомлений клиента; блокирует отключение безопасности
+        (422).
+      operationId: update_client_preferences_api_v1_clients__client_id__preferences_put
+      parameters:
+      - name: client_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Client Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PreferenceUpdateRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/templates/{template_id}:
+    put:
+      summary: Update Template
+      description: Выполняет горячее обновление шаблона Jinja2 без повторного развёртывания.
+      operationId: update_template_api_v1_templates__template_id__put
+      parameters:
+      - name: template_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Template Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TemplateUpdateRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+components:
+  schemas:
+    Channel:
+      type: string
+      enum:
+      - push
+      - sms
+      - email
+      title: Channel
+      description: Поддерживаемые каналы доставки транзакционных уведомлений.
+    EventAcceptedResponse:
+      properties:
+        status:
+          type: string
+          enum:
+          - accepted
+          - duplicate_ignored
+          title: Status
+        event_id:
+          type: string
+          format: uuid
+          title: Event Id
+        queue:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Queue
+        received_at:
+          type: string
+          format: date-time
+          title: Received At
+        notification_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Notification Id
+      type: object
+      required:
+      - status
+      - event_id
+      - received_at
+      title: EventAcceptedResponse
+      description: Ответ сервиса на принятое или дублирующееся событие.
+    EventRequest:
+      properties:
+        event_id:
+          type: string
+          format: uuid
+          title: Event Id
+          description: Уникальный UUID события для идемпотентности.
+        event_type:
+          type: string
+          maxLength: 64
+          minLength: 3
+          title: Event Type
+        client_id:
+          type: string
+          format: uuid
+          title: Client Id
+          description: Идентификатор клиента розничной сети.
+        source_system:
+          type: string
+          maxLength: 64
+          minLength: 2
+          title: Source System
+        occurred_at:
+          type: string
+          format: date-time
+          title: Occurred At
+          description: Время возникновения события (ISO 8601).
+        payload:
+          additionalProperties: true
+          type: object
+          title: Payload
+      type: object
+      required:
+      - event_id
+      - event_type
+      - client_id
+      - source_system
+      - occurred_at
+      title: EventRequest
+      description: Входной запрос приёма события от внутренней системы (POST /api/v1/events).
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    PreferenceUpdateRequest:
+      properties:
+        event_type:
+          type: string
+          maxLength: 64
+          minLength: 3
+          title: Event Type
+        primary_channel:
+          $ref: '#/components/schemas/Channel'
+        fallback_channel:
+          anyOf:
+          - $ref: '#/components/schemas/Channel'
+          - type: 'null'
+        enabled:
+          type: boolean
+          title: Enabled
+          default: true
+      type: object
+      required:
+      - event_type
+      - primary_channel
+      title: PreferenceUpdateRequest
+      description: Запрос на изменение настроек уведомлений клиента.
+    TemplateUpdateRequest:
+      properties:
+        event_type:
+          type: string
+          maxLength: 64
+          minLength: 3
+          title: Event Type
+        channel:
+          $ref: '#/components/schemas/Channel'
+        subject_tpl:
+          type: string
+          maxLength: 200
+          title: Subject Tpl
+          default: ''
+        body_tpl:
+          type: string
+          maxLength: 2000
+          minLength: 1
+          title: Body Tpl
+        updated_by:
+          type: string
+          maxLength: 64
+          minLength: 2
+          title: Updated By
+      type: object
+      required:
+      - event_type
+      - channel
+      - body_tpl
+      - updated_by
+      title: TemplateUpdateRequest
+      description: Запрос администратора на горячее обновление шаблона Jinja2 без
+        редеплоя.
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
